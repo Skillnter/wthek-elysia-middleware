@@ -1,0 +1,32 @@
+# @wthek/elysia-middleware
+
+> Production-safe Bun & Elysia.js error-handling middleware for `http-error-kit`.
+
+## Overview
+`@wthek/elysia-middleware` catches `KitHttpError` and `KitGeneralError` instances in Elysia.js routes via `app.onError()` and maps them to structured JSON responses with accurate HTTP status codes.
+
+## Installation
+```bash
+bun add @wthek/elysia-middleware
+```
+
+## Quick Start
+```typescript
+import { Elysia } from "elysia";
+import { NotFoundError } from "http-error-kit";
+import { KitElysiaMiddleware } from "@wthek/elysia-middleware";
+
+const app = new Elysia();
+KitElysiaMiddleware(app, { log: true, handleUnknownErrors: true });
+
+app.get("/users/:id", () => {
+  throw new NotFoundError("User not found");
+});
+
+app.listen(3000);
+```
+
+## Safety Rules for AI Agents
+1. Register `KitElysiaMiddleware(app)` before defining routes.
+2. Throw `http-error-kit` errors directly inside Elysia route handlers.
+
