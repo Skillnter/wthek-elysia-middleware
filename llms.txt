@@ -1,32 +1,51 @@
 # @wthek/elysia-middleware
 
-> Production-safe Bun & Elysia.js error-handling middleware for `http-error-kit`.
+> Elysia.js error handler for `http-error-kit` 2.x. Bun and Node.js.
 
 ## Overview
-`@wthek/elysia-middleware` catches `KitHttpError` and `KitGeneralError` instances in Elysia.js routes via `app.onError()` and maps them to structured JSON responses with accurate HTTP status codes.
+`@wthek/elysia-middleware` answers `http-error-kit` errors (`KitHttpError`, `KitGeneralError`) thrown in Elysia routes with the error's status code, headers and JSON body, as a `Response` (headers set on the context are kept). Problem Details bodies are sent as `application/problem+json`. Elysia's own errors (unknown route, validation, parse) keep their status. Unknown errors never leak their message: without `handleUnknownErrors` they get the text "Internal Server Error", with it a kit-format 500. `KitElysiaNotFoundHandler()` answers unknown routes with a kit 404.
 
 ## Installation
 ```bash
-bun add @wthek/elysia-middleware
+bun add @wthek/elysia-middleware http-error-kit
 ```
 
 ## Quick Start
 ```typescript
 import { Elysia } from "elysia";
-import { NotFoundError } from "http-error-kit";
 import { KitElysiaMiddleware } from "@wthek/elysia-middleware";
+import { BadRequestError, NotFoundError } from "http-error-kit";
 
 const app = new Elysia();
+
 KitElysiaMiddleware(app, { log: true, handleUnknownErrors: true });
 
-app.get("/users/:id", () => {
-  throw new NotFoundError("User not found");
+app.get("/items/:id", ({ params }) => {
+  if (!params.id) throw new BadRequestError("Item ID is required");
+  throw new NotFoundError("Item not found");
 });
 
 app.listen(3000);
 ```
 
-## Safety Rules for AI Agents
-1. Register `KitElysiaMiddleware(app)` before defining routes.
-2. Throw `http-error-kit` errors directly inside Elysia route handlers.
+## API Reference
 
+### `KitElysiaMiddleware(app, options?: IKitElysiaMiddlewareOptions)`
+Registers `KitElysiaErrorHandler(options)` with `app.onError()` and returns the app.
+
+### `KitElysiaErrorHandler(options?: IKitElysiaMiddlewareOptions)`
+Returns an `onError` handler `(ctx) => Response | undefined`. Kit errors: a `Response` built from `serializeKitError()` with status, headers (`WWW-Authenticate`, `Allow`, `Retry-After`, ...), content type (`application/json` or `application/problem+json`) and JSON body. Returning `undefined` lets Elysia's next error handler, or its default, answer.
+
+#### Options (`IKitElysiaMiddlewareOptions`)
+- `log` (`boolean | ((error: unknown, ctx: IKitElysiaErrorContext) => void)`, default: `false`):
+  When `true`, logs via `console.error`. When a function is provided, calls it with the error and the context.
+- `handleUnknownErrors` (`boolean`, default: `false`):
+  When `true`, errors that aren't kit errors are answered in the kit's format: `NOT_FOUND` as a 404 with the path as `instance`, `VALIDATION` as a 422 with `details.issues` (`path` like `body/name` and `message`, never values or schemas), `PARSE` and invalid cookie signatures as 400, other 4xx `status` errors with their status and the status phrase, anything else a 500 "Internal Server Error". When `false`: Elysia's own errors get Elysia's response (`undefined` is returned), anything else the text "Internal Server Error" with 500.
+
+### `KitElysiaNotFoundHandler()`
+Returns an `onError` handler that answers only `NOT_FOUND` with a kit `NotFoundError` (the path as `instance`) and returns `undefined` for other errors. Needed only without `handleUnknownErrors`.
+
+## Safety Rules for AI Agents
+1. Register `KitElysiaMiddleware(app, { handleUnknownErrors: true })` when creating the app.
+2. Throw errors from `http-error-kit` (e.g., `throw new NotFoundError(...)`); set extra response headers with `.setHeader(name, value)`.
+3. Without `handleUnknownErrors`, add `app.onError(KitElysiaNotFoundHandler())` for kit-format 404s.

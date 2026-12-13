@@ -3,4 +3,3 @@ export type {
   IKitElysiaAppLike,
   IKitElysiaMiddlewareOptions,
 } from "./elysia-middleware.interface";
-
