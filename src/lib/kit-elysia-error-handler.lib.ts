@@ -42,17 +42,28 @@ export function KitElysiaErrorHandler(
   return (ctx: IKitElysiaErrorContext): Response | undefined => {
     logError(ctx, log);
 
+    // Elysia 1.2 and 1.3 send the returned Response with `set.status`, not
+    // its own status, so both are set.
+    const send = (response: Response): Response => {
+      ctx.set.status = response.status;
+      return response;
+    };
+
     const kitResponse = serializeKitError(ctx.error);
     if (kitResponse) {
-      return toResponse(kitResponse);
+      return send(toResponse(kitResponse));
     }
     if (handleUnknownErrors) {
-      return toResponse(
-        serializeKitError(fromElysiaError(ctx), { handleUnknownErrors: true }),
+      return send(
+        toResponse(
+          serializeKitError(fromElysiaError(ctx), {
+            handleUnknownErrors: true,
+          }),
+        ),
       );
     }
     // Elysia's own 4xx answers are kept; its default for anything else would
     // send the error's message.
-    return isElysiaClientError(ctx) ? undefined : maskedResponse();
+    return isElysiaClientError(ctx) ? undefined : send(maskedResponse());
   };
 }

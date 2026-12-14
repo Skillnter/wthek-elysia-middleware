@@ -301,6 +301,37 @@ describe("logging", () => {
   });
 });
 
+// Elysia 1.2 and 1.3 send the returned Response with `set.status`.
+describe("KitElysiaErrorHandler and set.status", () => {
+  it.each([
+    ["a kit error", {}, () => new KitHttpError(409, "Taken"), 409],
+    [
+      "an unknown error with handleUnknownErrors",
+      { handleUnknownErrors: true },
+      () => new Error("SECRET"),
+      500,
+    ],
+    ["an unknown error", {}, () => ({ status: 418, message: "SECRET" }), 500],
+  ])("matches the response for %s", (_name, options, make, status) => {
+    // What Elysia 1.2 had set from a thrown `{ status: 418 }`.
+    const set: { status?: number | string } = { status: 418 };
+    const res = KitElysiaErrorHandler(options)({ error: make(), set });
+    expect(res?.status).toBe(status);
+    expect(set.status).toBe(status);
+  });
+
+  it("leaves set.status to Elysia for its own 4xx errors", () => {
+    const set: { status?: number | string } = { status: 400 };
+    const res = KitElysiaErrorHandler()({
+      code: "VALIDATION",
+      error: new Error("x"),
+      set,
+    });
+    expect(res).toBeUndefined();
+    expect(set.status).toBe(400);
+  });
+});
+
 describe("helpers", () => {
   it("pathOf falls back to the request URL, then to nothing", () => {
     expect(
