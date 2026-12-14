@@ -156,6 +156,7 @@ Each validation issue has the `path` (`body/name`) and the `message`; the value 
 
 ## Migrating from 1.x
 
+- **Elysia 1.x:** the peer range is now `^1.0.0` (1.x: `>=1.0.0`). Elysia 2 is added once it is tested.
 - **Elysia's own errors keep their status.** 1.x answered unknown routes, validation and parse errors with 500 (with Elysia's message, or the kit's 500 with `handleUnknownErrors`).
 - **Unknown errors without `handleUnknownErrors`:** the response is the text "Internal Server Error". 1.x sent the error's message as `{ message, statusCode: 500 }`.
 - **Headers:** headers set on an error with `setHeader()` are now sent (1.x dropped them), as a `Response` that keeps headers set on the context.
