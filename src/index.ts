@@ -6,4 +6,5 @@ export type {
 export {
   KitElysiaErrorHandler,
   KitElysiaMiddleware,
+  KitElysiaNotFoundHandler,
 } from "./lib";
